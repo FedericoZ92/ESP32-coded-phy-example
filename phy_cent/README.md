@@ -1,63 +1,61 @@
+
 | Supported Targets | ESP32-C2 | ESP32-C3 | ESP32-C5 | ESP32-C6 | ESP32-C61 | ESP32-H2 | ESP32-S3 |
 | ----------------- | -------- | -------- | -------- | -------- | --------- | -------- | -------- |
 
-# BLE Central PHY Example
+# BLE Central Coded PHY Example
 
-(See the README.md file in the upper level 'examples' directory for more information about examples.)
+This example demonstrates how to use an ESP32 device as a BLE Central to connect to peripherals using different PHYs (1M, 2M, and Coded), perform GATT operations, and switch PHYs dynamically.
 
-This example performs below functionalities:
+## Features
 
-* Establishes a connection on LE 1M PHY and switch to LE 2M PHY once connection is established. Then perform GATT read operation against the specified peer. Disconnect the link once this is completed.
+- Establishes a connection on LE 1M PHY, then switches to LE 2M PHY after connection.
+- Supports direct connection initiation on 2M or Coded PHY (configurable via menuconfig and code).
+- Performs GATT read and long write operations on the LE PHY characteristic (UUID 0xABF3 of service 0xABF2).
+- Disconnects after GATT operations are complete.
+- LED status indication for connection, scanning, and errors.
 
-* Change the default LE PHY to 2M/Coded and establish a connection on that PHY. Then perform GATT read operation against the specified peer. Disconnect the link once this is completed.
+## Requirements
 
-* GATT operations performed:
-  1. Read on LE PHY characteristic.
-  2. Write blob on LE PHY characteristic.
+- ESP32 development board (C2, C3, C5, C6, C61, H2, S3)
+- ESP-IDF v5.4 or later
+- BLE GATT server peripheral supporting LE PHY service (0xABF2) and extended advertising
 
-This example aims at understanding how to establish connections on preferred PHY and changing LE PHY once the connection is established.
+## Quick Start
 
-To test this demo, use any BLE GATT server app that advertises support for the LE PHY service (0xABF2) and includes it in the GATT database. Also make sure device supports extended advertising.
+1. **Set Target Chip:**
+  ```bash
+  idf.py set-target <chip_name>
+  ```
+2. **Configure Peer Address (optional):**
+  - Use `idf.py menuconfig` → Example Configuration → Peer Address to set the peripheral address for direct connection.
+3. **Build and Flash:**
+  ```bash
+  idf.py -p PORT flash monitor
+  ```
+  (Exit monitor with `Ctrl-]`)
 
-Note :
+## How It Works
 
-* Make sure to run `python -m pip install --user -r $IDF_PATH/requirements.txt -r $IDF_PATH/tools/ble/requirements.txt` to install the dependency packages needed.
-* Currently this Python utility is only supported on Linux (BLE communication is via BLuez + DBus).
+1. On startup, the example scans for BLE peripherals advertising the LE PHY service or matching the configured address.
+2. Connects using the default PHY (1M, 2M, or Coded, as set in code/menuconfig).
+3. After connection:
+  - Performs service and characteristic discovery.
+  - Reads the LE PHY characteristic.
+  - Writes a 1000-byte blob to the same characteristic.
+  - Disconnects and attempts connection on the next PHY (1M → 2M → Coded).
+4. LED strip indicates status:
+  - Blue: Scanning
+  - Green: Connected
+  - Red: Error or disconnect
 
-## How to Use Example
+## Configuration Options
 
-Before project configuration and build, be sure to set the correct chip target using:
-
-```bash
-idf.py set-target <chip_name>
-```
-
-### Hardware Required
-
-* A development board with ESP32-C3 SoC (e.g., ESP-WROVER-KIT, etc.)
-* A USB cable for Power supply and programming
-
-See [Development Boards](https://www.espressif.com/en/products/devkits) for more information about it.
-
-### Configure the Project
-
-Open the project configuration menu:
-
-```bash
-idf.py menuconfig
-```
-
-### Build and Flash
-
-Run `idf.py -p PORT flash monitor` to build, flash and monitor the project.
-
-(To exit the serial monitor, type ``Ctrl-]``.)
-
-See the [Getting Started Guide](https://idf.espressif.com/) for full steps to configure and use ESP-IDF to build projects.
+- **Peer Address:** Set in `menuconfig` or via `CONFIG_EXAMPLE_PEER_ADDR` to connect directly to a specific peripheral.
+- **PHY Selection:** Change the initial value of `s_current_phy` in `main.c` (function `blecent_on_sync`) to start with 1M, 2M, or Coded PHY.
 
 ## Example Output
 
-This is the console output on successful connection:
+Console output will show connection attempts, PHY switching, GATT operations, and disconnect reasons. Example:
 
 
 ```
@@ -199,7 +197,8 @@ I (10126) NimBLE:
 
 ## Initiating connection on 2M / Coded Phy
 
-This example also provides a way to initiate connection directly on 2M / Coded PHY. For this, set the peripheral device address in EXAMPLE_PEER_ADDR setting via menuconfig. Also example needs to be modified to use the PHY that user needs to update.
+This example also provides a way to initiate connection directly on 2M / Coded PHY. 
+For this, set the peripheral device address in EXAMPLE_PEER_ADDR setting via menuconfig. Also example needs to be modified to use the PHY that user needs to update.
 
 In main.c file, in blecent_on_sync function, set the s_current_phy to the intended phy.
 

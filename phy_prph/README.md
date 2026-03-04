@@ -1,55 +1,55 @@
+
 | Supported Targets | ESP32-C2 | ESP32-C3 | ESP32-C5 | ESP32-C6 | ESP32-C61 | ESP32-H2 | ESP32-S3 |
 | ----------------- | -------- | -------- | -------- | -------- | --------- | -------- | -------- |
 
-# BLE Peripheral PHY Example
+# BLE Peripheral Coded PHY Example
 
-(See the README.md file in the upper level 'examples' directory for more information about examples.)
+This example demonstrates how to use an ESP32 device as a BLE Peripheral to advertise using different PHYs (1M, 2M, and Coded), accept connections from a central, and switch PHYs dynamically.
 
-This example performs advertises on different PHY, accepts connection from client app and gets disconnected. It then advertises on different PHY and does the same.
+## Features
 
-This example aims at understanding how to establish connections on preferred PHY and changing LE PHY once the connection is established.
+- Advertises on LE 1M, 2M, and Coded PHYs (configurable in code)
+- Accepts connections from BLE Central devices supporting extended advertising and LE PHY service (0xABF2)
+- Implements GATT service and characteristic for LE PHY (UUIDs 0xABF2/0xABF3)
+- Disconnects after GATT operations and resumes advertising on the next PHY
+- Security and bonding options configurable via menuconfig
 
-To test this demo, use any BLE GATT client app that supports extended advertising.
+## Requirements
 
-Note :
+- ESP32 development board (C2, C3, C5, C6, C61, H2, S3)
+- ESP-IDF v5.4 or later
+- BLE Central supporting extended advertising and LE PHY service
 
-* Make sure to run `python -m pip install --user -r $IDF_PATH/requirements.txt -r $IDF_PATH/tools/ble/requirements.txt` to install the dependency packages needed.
-* Currently this Python utility is only supported on Linux (BLE communication is via BLuez + DBus).
+## Quick Start
 
-## How to Use Example
+1. **Set Target Chip:**
+	```bash
+	idf.py set-target <chip_name>
+	```
+2. **Configure Security/Bonding (optional):**
+	- Use `idf.py menuconfig` → Example Configuration to set I/O capability, bonding, and MITM options.
+3. **Build and Flash:**
+	```bash
+	idf.py -p PORT flash monitor
+	```
+	(Exit monitor with `Ctrl-]`)
 
-Before project configuration and build, be sure to set the correct chip target using:
+## How It Works
 
-```bash
-idf.py set-target <chip_name>
-```
+1. On startup, the example advertises using the default PHY (Coded, 2M, or 1M, as set in code).
+2. When a central connects:
+	- GATT service and characteristic are available for LE PHY operations.
+	- After GATT operations, disconnects and resumes advertising on the next PHY.
+3. Security and bonding are handled according to menuconfig settings.
 
-### Hardware Required
+## Configuration Options
 
-* A development board with ESP32-C3 SoC (e.g., ESP-WROVER-KIT, etc.)
-* A USB cable for Power supply and programming
-
-See [Development Boards](https://www.espressif.com/en/products/devkits) for more information about it.
-
-### Configure the Project
-
-Open the project configuration menu:
-
-```bash
-idf.py menuconfig
-```
-
-### Build and Flash
-
-Run `idf.py -p PORT flash monitor` to build, flash and monitor the project.
-
-(To exit the serial monitor, type ``Ctrl-]``.)
-
-See the [Getting Started Guide](https://idf.espressif.com/) for full steps to configure and use ESP-IDF to build projects.
+- **PHY Selection:** Change the initial value of `s_current_phy` in `main.c` (function `bleprph_on_sync`) to start with 1M, 2M, or Coded PHY.
+- **Security/Bonding:** Set via menuconfig (Example Configuration → I/O Capability, Bonding, MITM).
 
 ## Example Output
 
-This is the console output on successful connection:
+Console output will show advertising, connection events, PHY switching, and GATT operations. Example:
 
 ```
 I (459) NimBLE_BLE_PHY_PRPH: BLE Host Task Started

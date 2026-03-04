@@ -1,0 +1,5 @@
+# Ignore build output folders
+phy_cent/build/
+phy_cent/build/*/
+phy_prph/build/
+phy_prph/build/*/

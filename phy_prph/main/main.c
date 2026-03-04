@@ -6,7 +6,7 @@
 
 #include "esp_log.h"
 #include "nvs_flash.h"
-/* BLE */
+// BLE
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "host/ble_hs.h"
@@ -62,33 +62,32 @@ void set_default_le_phy(uint8_t tx_phys_mask, uint8_t rx_phys_mask)
 {
     int rc = ble_gap_set_prefered_default_le_phy(tx_phys_mask, rx_phys_mask);
     if (rc == 0) {
-        MODLOG_DFLT(INFO, "Default LE PHY set successfully");
+        ESP_LOGI(tag, "Default LE PHY set successfully");
     } else {
-        MODLOG_DFLT(ERROR, "Failed to set default LE PHY");
+        ESP_LOGE(tag, "Failed to set default LE PHY");
     }
 }
 
 // Logs information about a connection to the console.
 static void bleprph_print_conn_desc(struct ble_gap_conn_desc *desc)
 {
-    MODLOG_DFLT(INFO, "handle=%d our_ota_addr_type=%d our_ota_addr=", desc->conn_handle, desc->our_ota_addr.type);
+    ESP_LOGI(tag, "handle=%d our_ota_addr_type=%d our_ota_addr=", desc->conn_handle, desc->our_ota_addr.type);
     print_addr(desc->our_ota_addr.val);
-    MODLOG_DFLT(INFO, " our_id_addr_type=%d our_id_addr=", desc->our_id_addr.type);
+    ESP_LOGI(tag, " our_id_addr_type=%d our_id_addr=", desc->our_id_addr.type);
 
     print_addr(desc->our_id_addr.val);
-    MODLOG_DFLT(INFO, " peer_ota_addr_type=%d peer_ota_addr=", desc->peer_ota_addr.type);
+    ESP_LOGI(tag, " peer_ota_addr_type=%d peer_ota_addr=", desc->peer_ota_addr.type);
 
     print_addr(desc->peer_ota_addr.val);
-    MODLOG_DFLT(INFO, " peer_id_addr_type=%d peer_id_addr=", desc->peer_id_addr.type);
+    ESP_LOGI(tag, " peer_id_addr_type=%d peer_id_addr=", desc->peer_id_addr.type);
 
     print_addr(desc->peer_id_addr.val);
-    MODLOG_DFLT(INFO, " conn_itvl=%d conn_latency=%d supervision_timeout=%d "
-                "encrypted=%d authenticated=%d bonded=%d\n",
-                desc->conn_itvl, desc->conn_latency,
-                desc->supervision_timeout,
-                desc->sec_state.encrypted,
-                desc->sec_state.authenticated,
-                desc->sec_state.bonded);
+    ESP_LOGI(tag, " conn_itvl=%d conn_latency=%d supervision_timeout=%d encrypted=%d authenticated=%d bonded=%d",
+        desc->conn_itvl, desc->conn_latency,
+        desc->supervision_timeout,
+        desc->sec_state.encrypted,
+        desc->sec_state.authenticated,
+        desc->sec_state.bonded);
 }
 
 static struct os_mbuf * ext_get_data(uint8_t ext_adv_pattern[], int size)
@@ -176,16 +175,14 @@ static void ext_bleprph_advertise(void)
     assert (rc == 0);
 }
 
-/**
- * The nimble host executes this callback when a GAP event occurs.  
- * The application associates a GAP event callback with each connection that forms.
- * bleprph uses the same callback for all connections.
- * @param event                 The type of event being signalled.
- * @param ctxt                  Various information pertaining to the event.
- * @param arg                   Application-specified argument; unused by bleprph.
- * @return                      0 if the application successfully handled the event; nonzero on failure.  
- *                                 The semantics of the return code is specific to the particular GAP event being signalled.
- */
+// The nimble host executes this callback when a GAP event occurs.  
+// The application associates a GAP event callback with each connection that forms.
+// bleprph uses the same callback for all connections.
+// @param event                 The type of event being signalled.
+// @param ctxt                  Various information pertaining to the event.
+// @param arg                   Application-specified argument; unused by bleprph.
+// @return                      0 if the application successfully handled the event; nonzero on failure.  
+//                                 The semantics of the return code is specific to the particular GAP event being signalled.
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg)
 {
     struct ble_gap_conn_desc desc;
@@ -200,15 +197,31 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg)
 
     case BLE_GAP_EVENT_LINK_ESTAB:
         // A new connection was established or a connection attempt failed. 
-        MODLOG_DFLT(INFO, "connection %s; status=%d ",
-                    event->connect.status == 0 ? "established" : "failed",
-                    event->connect.status);
+        ESP_LOGI(tag, "connection %s; status=%d ",
+            event->connect.status == 0 ? "established" : "failed",
+            event->connect.status);
         if (event->connect.status == 0) {
             rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
             assert(rc == 0);
             bleprph_print_conn_desc(&desc);
+            // Log PHY type for established connection
+            uint8_t tx_phy = 0, rx_phy = 0;
+            int phy_rc = ble_gap_read_le_phy(event->connect.conn_handle, &tx_phy, &rx_phy);
+            if (phy_rc == 0) {
+                const char *phy_str = "Unknown";
+                if (tx_phy == BLE_HCI_LE_PHY_CODED || rx_phy == BLE_HCI_LE_PHY_CODED) {
+                    phy_str = "Coded PHY";
+                } else if (tx_phy == BLE_HCI_LE_PHY_2M || rx_phy == BLE_HCI_LE_PHY_2M) {
+                    phy_str = "2M PHY";
+                } else if (tx_phy == BLE_HCI_LE_PHY_1M || rx_phy == BLE_HCI_LE_PHY_1M) {
+                    phy_str = "1M PHY";
+                }
+                ESP_LOGI(tag, "Connection established with PHY type: %s (TX=%d, RX=%d)", phy_str, tx_phy, rx_phy);
+            } else {
+                ESP_LOGI(tag, "Connection established, but failed to read PHY type (rc=%d)", phy_rc);
+            }
         }
-        MODLOG_DFLT(INFO, "\n");
+        // ...existing code...
 
         if (event->connect.status != 0) {
             // Connection failed; resume advertising. 
@@ -217,9 +230,9 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg)
         return 0;
 
     case BLE_GAP_EVENT_DISCONNECT:
-        MODLOG_DFLT(INFO, "disconnect; reason=%d ", event->disconnect.reason);
+        ESP_LOGI(tag, "disconnect; reason=%d ", event->disconnect.reason);
         bleprph_print_conn_desc(&event->disconnect.conn);
-        MODLOG_DFLT(INFO, "\n");
+        // ...existing code...
 
         // Connection terminated; resume advertising on coded PHY only.
         ext_bleprph_advertise();
@@ -227,15 +240,15 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg)
 
     case BLE_GAP_EVENT_CONN_UPDATE:
         // The central has updated the connection parameters.
-        MODLOG_DFLT(INFO, "connection updated; status=%d ", event->conn_update.status);
+        ESP_LOGI(tag, "connection updated; status=%d ", event->conn_update.status);
         rc = ble_gap_conn_find(event->conn_update.conn_handle, &desc);
         assert(rc == 0);
         bleprph_print_conn_desc(&desc);
-        MODLOG_DFLT(INFO, "\n");
+        // ...existing code...
         return 0;
 
     case BLE_GAP_EVENT_ADV_COMPLETE:
-        MODLOG_DFLT(INFO, "advertise complete; reason=%d", event->adv_complete.reason);
+        ESP_LOGI(tag, "advertise complete; reason=%d", event->adv_complete.reason);
         return 0;
     }
 
@@ -244,7 +257,7 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg)
 
 static void bleprph_on_reset(int reason)
 {
-    MODLOG_DFLT(ERROR, "Resetting state; reason=%d\n", reason);
+    ESP_LOGE(tag, "Resetting state; reason=%d", reason);
 }
 
 static void bleprph_on_sync(void)
@@ -252,24 +265,24 @@ static void bleprph_on_sync(void)
     int rc;
     uint8_t all_phy;
 
-    /* Make sure we have proper identity address set (public preferred) */
+    // Make sure we have proper identity address set (public preferred) 
     rc = ble_hs_util_ensure_addr(0);
     assert(rc == 0);
 
-    /* Figure out address to use while advertising (no privacy for now) */
+    // Figure out address to use while advertising (no privacy for now) 
     rc = ble_hs_id_infer_auto(0, &own_addr_type);
     if (rc != 0) {
-        MODLOG_DFLT(ERROR, "error determining address type; rc=%d\n", rc);
+        ESP_LOGE(tag, "error determining address type; rc=%d", rc);
         return;
     }
 
-    /* Printing ADDR */
+    // Printing ADDR 
     uint8_t addr_val[6] = {0};
     rc = ble_hs_id_copy_addr(own_addr_type, addr_val, NULL);
 
-    MODLOG_DFLT(INFO, "Device Address: ");
+    ESP_LOGI(tag, "Device Address: ");
     print_addr(addr_val);
-    MODLOG_DFLT(INFO, "\n");
+    // ...existing code...
 
     s_current_phy = BLE_HCI_LE_PHY_CODED_PREF_MASK;
 
@@ -277,14 +290,14 @@ static void bleprph_on_sync(void)
 
     set_default_le_phy(BLE_HCI_LE_PHY_CODED_PREF_MASK, BLE_HCI_LE_PHY_CODED_PREF_MASK);
 
-    /* Begin advertising. */
+    // Begin advertising. 
     ext_bleprph_advertise();
 }
 
 void bleprph_host_task(void *param)
 {
     ESP_LOGI(tag, "BLE Host Task Started");
-    /* This function will return only when nimble_port_stop() is executed */
+    // This function will return only when nimble_port_stop() is executed 
     nimble_port_run();
 
     nimble_port_freertos_deinit();
@@ -305,7 +318,7 @@ void app_main(void)
         gpio_config(&io_conf);                         // Apply the configuration
     #endif
 
-    /* Initialize NVS — it is used to store PHY calibration data */
+    // Initialize NVS — it is used to store PHY calibration data 
     esp_err_t ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());
@@ -317,46 +330,46 @@ void app_main(void)
 
     ret = nimble_port_init();
     if (ret != ESP_OK) {
-        MODLOG_DFLT(ERROR, "Failed to init nimble %d \n", ret);
+        ESP_LOGE(tag, "Failed to init nimble %d", ret);
         return;
     }
 
-    /* Initialize the NimBLE host configuration. */
+    // Initialize the NimBLE host configuration. 
     ble_hs_cfg.reset_cb = bleprph_on_reset;
     ble_hs_cfg.sync_cb = bleprph_on_sync;
     ble_hs_cfg.gatts_register_cb = gatt_svr_register_cb;
     ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
 
     ble_hs_cfg.sm_io_cap = CONFIG_EXAMPLE_IO_TYPE;
-#ifdef CONFIG_EXAMPLE_BONDING
-    ble_hs_cfg.sm_bonding = 1;
-#endif
-#ifdef CONFIG_EXAMPLE_MITM
-    ble_hs_cfg.sm_mitm = 1;
-#endif
-#ifdef CONFIG_EXAMPLE_USE_SC
-    ble_hs_cfg.sm_sc = 1;
-#else
-    ble_hs_cfg.sm_sc = 0;
-#endif
-#ifdef CONFIG_EXAMPLE_BONDING
-    ble_hs_cfg.sm_our_key_dist = 1;
-    ble_hs_cfg.sm_their_key_dist = 1;
-#endif
+    #ifdef CONFIG_EXAMPLE_BONDING
+        ble_hs_cfg.sm_bonding = 1;
+    #endif
+    #ifdef CONFIG_EXAMPLE_MITM
+        ble_hs_cfg.sm_mitm = 1;
+    #endif
+    #ifdef CONFIG_EXAMPLE_USE_SC
+        ble_hs_cfg.sm_sc = 1;
+    #else
+        ble_hs_cfg.sm_sc = 0;
+    #endif
+    #ifdef CONFIG_EXAMPLE_BONDING
+        ble_hs_cfg.sm_our_key_dist = 1;
+        ble_hs_cfg.sm_their_key_dist = 1;
+    #endif
 
     rc = gatt_svr_init_le_phy();
     assert(rc == 0);
 
-    /* Set the default device name. */
+    // Set the default device name. 
     rc = ble_svc_gap_device_name_set("bleprph-phy");
     assert(rc == 0);
 
-    /* XXX Need to have template for store */
+    / XXX Need to have template for store 
     ble_store_config_init();
 
     nimble_port_freertos_init(bleprph_host_task);
 
-    /* Initialize command line interface to accept input from user */
+    // Initialize command line interface to accept input from user 
     rc = scli_init();
     if (rc != ESP_OK) {
         ESP_LOGE(tag, "scli_init() failed");

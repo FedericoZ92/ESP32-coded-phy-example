@@ -112,31 +112,21 @@ static void ext_bleprph_advertise(void)
     uint8_t instance = 1;
     int rc;
 
-    // use defaults for non-set params 
+    /* use defaults for non-set params */
     memset (&params, 0, sizeof(params));
 
-    s_current_phy = BLE_HCI_LE_PHY_CODED_PREF_MASK;
-    params.scannable = 1;
-    params.legacy_pdu = 1;
-    params.connectable = 1;
-    params.own_addr_type = BLE_OWN_ADDR_PUBLIC;
-    params.primary_phy = BLE_HCI_LE_PHY_CODED;
-    params.secondary_phy = BLE_HCI_LE_PHY_CODED;
-    data = ext_get_data(ext_adv_pattern_coded, sizeof(ext_adv_pattern_coded));
-    params.sid = 2;
-    /*
     if (s_current_phy == BLE_HCI_LE_PHY_1M_PREF_MASK) {
          params.scannable = 1;
          params.legacy_pdu = 1;
     }
 
-    //enable connectable advertising for all Phy
+    /*enable connectable advertising for all Phy*/
     params.connectable = 1;
 
-    // advertise using random addr 
+    /* advertise using random addr */
     params.own_addr_type = BLE_OWN_ADDR_PUBLIC;
 
-    // Set current phy; get mbuf for scan rsp data; fill mbuf with scan rsp data 
+    /* Set current phy; get mbuf for scan rsp data; fill mbuf with scan rsp data */
     switch (s_current_phy) {
     case BLE_HCI_LE_PHY_1M_PREF_MASK:
         params.primary_phy = BLE_HCI_LE_PHY_1M;
@@ -158,19 +148,20 @@ static void ext_bleprph_advertise(void)
         data = ext_get_data(ext_adv_pattern_coded, sizeof(ext_adv_pattern_coded));
         params.sid = 2;
         break;
-    }*/
+    }
 
-    params.itvl_min = BLE_GAP_ADV_FAST_INTERVAL1_MIN;
-    params.itvl_max = BLE_GAP_ADV_FAST_INTERVAL1_MIN;
+    params.itvl_min = 1600; //BLE_GAP_ADV_FAST_INTERVAL1_MIN;
+    params.itvl_max = 1600; //BLE_GAP_ADV_FAST_INTERVAL1_MAX;
 
-    // configure instance 0 
-    rc = ble_gap_ext_adv_configure(instance, &params, NULL, bleprph_gap_event, NULL);
+    /* configure instance 0 */
+    rc = ble_gap_ext_adv_configure(instance, &params, NULL,
+                                   bleprph_gap_event, NULL);
     assert (rc == 0);
 
     rc = ble_gap_ext_adv_set_data(instance, data);
     assert (rc == 0);
 
-    // start advertising 
+    /* start advertising */
     rc = ble_gap_ext_adv_start(instance, 0, 0);
     assert (rc == 0);
 }
@@ -288,7 +279,7 @@ static void bleprph_on_sync(void)
 
     all_phy = BLE_HCI_LE_PHY_1M_PREF_MASK | BLE_HCI_LE_PHY_2M_PREF_MASK | BLE_HCI_LE_PHY_CODED_PREF_MASK;
 
-    set_default_le_phy(BLE_HCI_LE_PHY_CODED_PREF_MASK, BLE_HCI_LE_PHY_CODED_PREF_MASK);
+    set_default_le_phy(BLE_HCI_LE_PHY_CODED_PREF_MASK,BLE_HCI_LE_PHY_CODED_PREF_MASK);//BLE_HCI_LE_PHY_CODED_PREF_MASK, BLE_HCI_LE_PHY_CODED_PREF_MASK);
 
     // Begin advertising. 
     ext_bleprph_advertise();
@@ -364,7 +355,7 @@ void app_main(void)
     rc = ble_svc_gap_device_name_set("bleprph-phy");
     assert(rc == 0);
 
-    / XXX Need to have template for store 
+    // XXX Need to have template for store 
     ble_store_config_init();
 
     nimble_port_freertos_init(bleprph_host_task);

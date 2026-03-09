@@ -20,8 +20,7 @@
 #include "driver/gpio.h"
 
 #define POVG_OR_SBT false
-#define TARGET_PREFIX "bleprph-phy" //"123456789-istrice"
-
+#define TARGET_PREFIX "000000000-faina" //"000000000-V1S" //"123456789-istrice" // "bleprph-phy" //
 static const char *tag = "NimBLE_BLE_PHY_CENT";
 static int blecent_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t peer_addr[6];
@@ -168,7 +167,6 @@ void set_default_le_phy(uint8_t tx_phys_mask, uint8_t rx_phys_mask)
 static void blecent_scan(void)
 {
     uint8_t own_addr_type;
-    struct ble_gap_disc_params disc_params;
     int rc;
     // Figure out address to use while advertising (no privacy for now) 
     rc = ble_hs_id_infer_auto(0, &own_addr_type);
@@ -177,25 +175,26 @@ static void blecent_scan(void)
         return;
     }
 
-    // Tell the controller to filter duplicates; we don't want to process
-    // repeated advertisements from the same device.
-    disc_params.filter_duplicates = 1;
-    // Perform a passive scan.  I.e., don't send follow-up scan requests to each advertiser.
-    disc_params.passive = 1;
-    // Use defaults for the rest of the parameters. 
-    disc_params.itvl = 0;
-    disc_params.window = 0;
-    disc_params.filter_policy = 0;
-    disc_params.limited = 0;
-
     led_blue();
     // Set default PHY to coded for scanning
-    ble_gap_set_prefered_default_le_phy(BLE_HCI_LE_PHY_1M_PREF_MASK | BLE_HCI_LE_PHY_CODED_PREF_MASK,
-                                        BLE_HCI_LE_PHY_1M_PREF_MASK | BLE_HCI_LE_PHY_CODED_PREF_MASK);
+    ble_gap_set_prefered_default_le_phy(BLE_HCI_LE_PHY_CODED_PREF_MASK,
+                                        BLE_HCI_LE_PHY_CODED_PREF_MASK);
 
-    rc = ble_gap_disc(own_addr_type, BLE_HS_FOREVER, &disc_params, blecent_gap_event, NULL);
+    // Use extended discovery to scan on coded PHY
+    struct ble_gap_ext_disc_params coded_params = {0};
+    coded_params.itvl = 0;    // use defaults
+    coded_params.window = 0;  // use defaults
+    coded_params.passive = 1; // passive scan
+
+    rc = ble_gap_ext_disc(own_addr_type, 0, 0,
+                          1,  // filter_duplicates
+                          0,  // filter_policy
+                          0,  // limited
+                          NULL,          // no uncoded (1M) scanning
+                          &coded_params, // scan on coded PHY
+                          blecent_gap_event, NULL);
     if (rc != 0) {
-        ESP_LOGE(tag, "Error initiating GAP discovery procedure (coded PHY); rc=%d", rc);
+        ESP_LOGE(tag, "Error initiating GAP extended discovery (coded PHY); rc=%d", rc);
         led_red();
     }
 }
@@ -210,11 +209,6 @@ static int ext_blecent_should_connect(const struct ble_gap_ext_disc_desc *disc)
     int adv_offset = 0;
     int offset = 0;
     int ad_struct_len = 0;
-
-    if (disc->legacy_event_type != BLE_HCI_ADV_RPT_EVTYPE_ADV_IND &&
-        disc->legacy_event_type != BLE_HCI_ADV_RPT_EVTYPE_DIR_IND) {
-        ESP_LOGE(tag, "[SCAN] Advertisement type not supported: %d", disc->legacy_event_type);
-    }
 
     while (adv_offset < disc->length_data) {
         uint8_t field_len = disc->data[adv_offset];
@@ -530,7 +524,7 @@ static void blecent_on_sync(void)
 
     s_current_phy = BLE_HCI_LE_PHY_CODED_PREF_MASK;
 
-    all_phy = BLE_HCI_LE_PHY_1M_PREF_MASK | BLE_HCI_LE_PHY_2M_PREF_MASK | BLE_HCI_LE_PHY_CODED_PREF_MASK;
+    all_phy = /*BLE_HCI_LE_PHY_1M_PREF_MASK | BLE_HCI_LE_PHY_2M_PREF_MASK |*/ BLE_HCI_LE_PHY_CODED_PREF_MASK;
 
     set_default_le_phy(all_phy, all_phy);
 

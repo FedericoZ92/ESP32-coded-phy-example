@@ -260,7 +260,7 @@ static int ext_blecent_should_connect(const struct ble_gap_ext_disc_desc *disc)
         ESP_LOGI(tag, "[SCAN] Found device: %s, adv_type=%s (%d), PHY=%s (%d)", adv_name, adv_type_str, disc->legacy_event_type, phy_str, disc->prim_phy);
         // Accept any device name starting with TARGET_PREFIX
         if (strncmp(adv_name, TARGET_PREFIX, strlen(TARGET_PREFIX)) == 0) {
-            ESP_LOGI(tag, "[SCAN] Discovered device with TARGET name: %s (not target)", adv_name);
+            ESP_LOGI(tag, "[SCAN] Discovered TARGET device: %s", adv_name);
         } else {
             ESP_LOGI(tag, "[SCAN] Discovered device with non-target name: %s (not target)", adv_name);
             return 0;
@@ -326,8 +326,11 @@ static void blecent_connect_if_interesting(void *disc)
     ESP_LOGI(tag, "Attempting to connect to : %x %x %x %x %x %x with type %d \n",
             conn_addr.val[5],conn_addr.val[4], conn_addr.val[3], conn_addr.val[2], conn_addr.val[1], conn_addr.val[0],
             conn_addr.type);
-    // Try to connect the the advertiser.  Allow 30 seconds (30000 ms) for timeout.
-    rc = ble_gap_connect(own_addr_type, &conn_addr, 30000, NULL, blecent_gap_event, NULL);
+    // Try to connect the the advertiser on coded PHY.  Allow 30 seconds (30000 ms) for timeout.
+    rc = ble_gap_ext_connect(own_addr_type, &conn_addr, 30000,
+                             BLE_HCI_LE_PHY_CODED_PREF_MASK,
+                             NULL, NULL, NULL,
+                             blecent_gap_event, NULL);
     if (rc != 0) {
         ESP_LOGE(tag, "Error: Failed to connect to device; addr_type=%d " "addr=%s; rc=%d\n",
                 conn_addr.type, addr_str(conn_addr.val), rc);
